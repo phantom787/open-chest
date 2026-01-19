@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Open Chest — Speak Freely</title>
+  <meta name="description" content="An anonymous, judgement-free wall where people share what's on their chest and find encouragement." />
+  <style>
+    :root{
+      --bg:#f5f7fb; --card:#ffffff; --primary:#4a6fa5; --accent:#8bbcd9; --danger:#c0392b; --muted:#6b7280;
+    }
+    *{box-sizing:border-box}
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial; background:var(--bg); margin:0; color:#111827}
+    header{background:linear-gradient(135deg,var(--primary),#355a8a); color:#fff; padding:24px 16px; text-align:center}
+    header h1{margin:0 0 6px 0; font-size:1.8rem}
+    header p{margin:0; opacity:.95}
+    .container{max-width:980px; margin:18px auto; padding:12px}
+    .grid{display:grid; grid-template-columns:1fr; gap:14px}
+    @media(min-width:900px){.grid{grid-template-columns:2fr 1fr}}
+    .card{background:var(--card); border-radius:14px; box-shadow:0 8px 24px rgba(0,0,0,.06); padding:14px}
+    h3{margin:0 0 8px 0}
+    p{line-height:1.6}
+    ul{padding-left:18px}
+    textarea, select, input{width:100%; padding:10px 12px; border-radius:10px; border:1px solid #e5e7eb; font-size:14px}
+    textarea{min-height:120px}
+    .row{display:flex; gap:10px; flex-wrap:wrap}
+    .btn{border:0; border-radius:999px; padding:10px 16px; background:var(--primary); color:#fff; cursor:pointer}
+    .btn.secondary{background:#eef2ff; color:#1f2937}
+    .btn.danger{background:var(--danger)}
+    .btn:disabled{opacity:.6; cursor:not-allowed}
+    .posts{display:flex; flex-direction:column; gap:12px}
+    .post{position:relative; border:1px solid #eef2f7; border-radius:14px; padding:12px}
+    .meta{display:flex; gap:8px; align-items:center; color:var(--muted); font-size:12px}
+    .badge{background:#eef2f7; padding:2px 8px; border-radius:999px}
+    .actions{display:flex; gap:8px; margin-top:8px; align-items:center}
+    .actions button{background:#f1f5f9; color:#111827}
+    .delete-btn{position:absolute; top:10px; right:10px; display:none}
+    .admin .delete-btn{display:inline-flex}
+    footer{padding:18px; text-align:center; color:var(--muted); font-size:13px}
+    .notice{background:#fffbeb; border:1px solid #fde68a; color:#92400e; padding:10px; border-radius:12px}
+    .filter{display:flex; gap:8px; align-items:center}
+    .heart{font-size:16px}
+  </style>
+</head>
+<body>
+  <header id="secretHeader">
+    <h1>Open Chest</h1>
+    <p>“You are not weak for speaking. Someone out there needs your story.”</p>
+  </header>
+
+  <div class="container">
+    <div class="grid">
+      <!-- MAIN -->
+      <div class="card">
+        <h3>Share what’s on your chest</h3>
+        <p>Anonymous. No judgement. Your words might help someone breathe a little easier.</p>
+        <div class="row">
+          <select id="category">
+            <option value="General">General</option>
+            <option value="Stress">Stress</option>
+            <option value="Grief">Grief</option>
+            <option value="Anxiety">Anxiety</option>
+            <option value="Hope">Hope</option>
+            <option value="Healing">Healing</option>
+          </select>
+        </div>
+        <textarea id="messageInput" placeholder="Write freely. Someone is listening…"></textarea>
+        <div class="row">
+          <button class="btn" onclick="addPost()">Share Anonymously</button>
+        </div>
+        <div class="notice" style="margin-top:10px">
+          If you’re in immediate danger, please seek local emergency services or professional help. This space is for sharing and support, not crisis intervention.
+        </div>
+      </div>
+
+      <!-- SIDEBAR -->
+      <div class="card">
+        <h3>Purpose & Rules</h3>
+        <ul>
+          <li>Share anonymously — no names, no accounts.</li>
+          <li>Be respectful and genuine.</li>
+          <li>No jokes, hate, or harmful content.</li>
+          <li>Posts may be moderated to protect the space.</li>
+        </ul>
+        <hr />
+        <!-- Admin section is hidden by default and revealed via secret gesture -->
+        <div id="adminPanel" style="display:none">
+          <h3>Admin</h3>
+          <input type="password" id="adminPassword" placeholder="Admin password" />
+          <div class="row" style="margin-top:8px">
+            <button class="btn secondary" onclick="toggleAdmin()">Toggle Admin Mode</button>
+          </div>
+        </div>
+        <hr />
+        <h3>Filter</h3>
+        <div class="filter">
+          <select id="filterCategory" onchange="loadPosts()">
+            <option value="All">All</option>
+            <option value="General">General</option>
+            <option value="Stress">Stress</option>
+            <option value="Grief">Grief</option>
+            <option value="Anxiety">Anxiety</option>
+            <option value="Hope">Hope</option>
+            <option value="Healing">Healing</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- POSTS -->
+    <div class="card" style="margin-top:14px">
+      <h3>Community Wall</h3>
+      <div id="posts" class="posts"></div>
+    </div>
+  </div>
+
+  <footer>© 2026 Open Chest — a space to breathe, speak, and heal.</footer>
+
+  <script>
+    // ====== CONFIG ======
+    const ADMIN_PASSWORD = "change-this-password"; // CHANGE THIS
+
+    // ====== STATE ======
+    let adminMode = false;
+
+    // ====== STORAGE ======
+    const key = "openchest_posts_v2";
+    const getPosts = () => JSON.parse(localStorage.getItem(key) || "[]");
+    const setPosts = (p) => localStorage.setItem(key, JSON.stringify(p));
+
+    // ====== UI ======
+    function loadPosts(){
+      const postsDiv = document.getElementById('posts');
+      postsDiv.innerHTML = '';
+      const filter = document.getElementById('filterCategory').value;
+      let posts = getPosts();
+      if(filter !== 'All') posts = posts.filter(p => p.category === filter);
+      posts.forEach((p, i) => {
+        const d = document.createElement('div');
+        d.className = 'post' + (adminMode ? ' admin' : '');
+        d.innerHTML = `
+          <div class="meta">
+            <span class="badge">${p.category}</span>
+            <time>${p.time}</time>
+          </div>
+          <p>${escapeHtml(p.text)}</p>
+          <div class="actions">
+            <button onclick="likePost(${i})"><span class="heart">❤️</span> ${p.likes||0}</button>
+            <button onclick="reportPost(${i})">Report</button>
+          </div>
+          <button class="btn danger delete-btn" onclick="deletePost(${i})">Delete</button>
+        `;
+        postsDiv.appendChild(d);
+      });
+    }
+
+    // ====== ACTIONS ======
+    function addPost(){
+      const text = document.getElementById('messageInput').value.trim();
+      if(!text) return;
+      const category = document.getElementById('category').value;
+      const posts = getPosts();
+      posts.unshift({ text, category, time:new Date().toLocaleString(), likes:0, reports:0 });
+      setPosts(posts);
+      document.getElementById('messageInput').value='';
+      // Secret admin access: triple-click header
+    let clickCount = 0;
+    document.getElementById('secretHeader').addEventListener('click', () => {
+      clickCount++;
+      if(clickCount === 3){
+        const panel = document.getElementById('adminPanel');
+        panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+        clickCount = 0;
+        alert('Admin panel toggled');
+      }
+      setTimeout(() => clickCount = 0, 800);
+    });
+
+    loadPosts();
+    }
+
+    function likePost(i){
+      const posts = getPosts();
+      posts[i].likes = (posts[i].likes||0) + 1;
+      setPosts(posts); loadPosts();
+    }
+
+    function reportPost(i){
+      const posts = getPosts();
+      posts[i].reports = (posts[i].reports||0) + 1;
+      // Auto-hide heavily reported content
+      if(posts[i].reports >= 5){ posts.splice(i,1); }
+      setPosts(posts); loadPosts();
+      alert('Thanks for helping keep this space safe.');
+    }
+
+    function deletePost(i){ if(!adminMode) return; const p=getPosts(); p.splice(i,1); setPosts(p); loadPosts(); }
+
+    function toggleAdmin(){
+      const pwd = document.getElementById('adminPassword').value;
+      if(pwd === ADMIN_PASSWORD){ adminMode = !adminMode; loadPosts(); alert('Admin ' + (adminMode?'ON':'OFF')); }
+      else alert('Incorrect password');
+    }
+
+    // ====== HELPERS ======
+    function escapeHtml(str){ return str.replace(/[&<>"]/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m])); }
+
+    loadPosts();
+  </script>
+</body>
+</html>

@@ -43,9 +43,11 @@
   </style>
 </head>
 <body>
-  <header id="secretHeader">
+  <header id="secretHeader" style="position:relative">
     <h1>Open Chest</h1>
     <p>“You are not weak for speaking. Someone out there needs your story.”</p>
+    <!-- Kebab menu for admin access -->
+    <button id="kebabBtn" aria-label="More" title="More" style="position:absolute; top:14px; right:14px; background:transparent; border:none; color:#fff; font-size:22px; cursor:pointer; line-height:1">⋮</button>
   </header>
 
   <div class="container">
@@ -83,13 +85,14 @@
           <li>Posts may be moderated to protect the space.</li>
         </ul>
         <hr />
-        <!-- Admin section is hidden by default and revealed via secret gesture -->
+        <!-- Admin section is hidden by default and revealed via kebab menu -->
         <div id="adminPanel" style="display:none">
           <h3>Admin</h3>
           <input type="password" id="adminPassword" placeholder="Admin password" />
           <div class="row" style="margin-top:8px">
             <button class="btn secondary" onclick="toggleAdmin()">Toggle Admin Mode</button>
           </div>
+        </div>
         </div>
         <hr />
         <h3>Filter</h3>
@@ -163,17 +166,21 @@
       posts.unshift({ text, category, time:new Date().toLocaleString(), likes:0, reports:0 });
       setPosts(posts);
       document.getElementById('messageInput').value='';
-      // Secret admin access: triple-click header
-    let clickCount = 0;
-    document.getElementById('secretHeader').addEventListener('click', () => {
-      clickCount++;
-      if(clickCount === 3){
-        const panel = document.getElementById('adminPanel');
+      // Admin access via kebab (three dots) menu
+    document.addEventListener('DOMContentLoaded', () => {
+      const kebab = document.getElementById('kebabBtn');
+      const panel = document.getElementById('adminPanel');
+      if (!kebab || !panel) return;
+      kebab.addEventListener('click', (e) => {
+        e.stopPropagation();
         panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
-        clickCount = 0;
-        alert('Admin panel toggled');
-      }
-      setTimeout(() => clickCount = 0, 800);
+      });
+      // Close admin panel when clicking outside
+      document.addEventListener('click', (e) => {
+        if (!panel.contains(e.target) && e.target !== kebab) {
+          panel.style.display = 'none';
+        }
+      });
     });
 
     loadPosts();
